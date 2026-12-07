@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Třídní hodnocení projektů</title>
+  <meta name="description" content="Anonymní hlasovací aplikace pro hodnocení studentských projektů, prezentací a videí hvězdičkami od 1 do 7 ve třech kategoriích s živými výsledky a žebříčkem." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      min-height: 100dvh;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: #080c16;
+      color: #f8fafc;
+      touch-action: manipulation;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    @media (min-width: 640px) { .topbar { padding: 24px 24px 0; } }
+    .tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: #0f172a;
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 12px;
+    }
+    .tab-btn {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    @media (min-width: 640px) { .tab-btn { font-size: 0.875rem; padding: 0 16px; } }
+    .tab-btn.active { background: #f59e0b; color: #020617; }
+    .teacher-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      border: 1px solid #1e293b;
+      background: #0f172a;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+    .page-wrap { max-width: 760px; margin: 0 auto; padding: 12px 10px 96px; }
+    .results-wrap { max-width: 1120px; margin: 0 auto; padding: 12px 12px 48px; }
+    .leader-wrap { max-width: 896px; margin: 0 auto; padding: 12px 12px 48px; }
+    @media (min-width: 640px) {
+      .page-wrap { padding: 24px 24px 48px; }
+      .results-wrap { padding: 24px 24px 48px; }
+      .leader-wrap { padding: 24px 24px 48px; }
+    }
+    .vote-header h1 { font-size: clamp(1.3rem, 5vw, 2.25rem); font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    .vote-header p { margin-top: 2px; font-size: 0.78rem; color: #94a3b8; }
+    @media (min-width: 640px) { .vote-header p { font-size: 0.875rem; } }
+    .sections-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .section-card {
+      background: #0f172a;
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    @media (min-width: 640px) {
+      .sections-stack { gap: 16px; margin-top: 16px; }
+      .section-card { padding: 20px; }
+    }
+    .section-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+    .section-title { font-size: 0.95rem; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (min-width: 640px) { .section-title { font-size: 1.125rem; } }
+    .section-idx { color: #fbbf24; margin-right: 6px; }
+    .section-desc { font-size: 0.72rem; color: #94a3b8; margin-top: 2px; line-height: 1.35; }
+    .section-status { font-size: 0.75rem; font-weight: 600; color: #64748b; white-space: nowrap; flex-shrink: 0; }
+    .section-status.active { color: #fcd34d; }
+    .stars-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; touch-action: pan-y; user-select: none; }
+    @media (min-width: 640px) { .stars-grid { gap: 10px; } }
+    .star-btn {
+      min-height: 58px;
+      border-radius: 12px;
+      border: 1px solid #1e293b;
+      background: rgba(8, 12, 22, 0.8);
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .star-btn:active { transform: scale(0.95); }
+    .star-btn.is-active {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+    }
+    .star-btn.is-selected {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: #fbbf24;
+      color: #fcd34d;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.18);
+    }
+    .star-btn svg { width: 20px; height: 20px; fill: transparent; stroke: currentColor; stroke-width: 2; }
+    .star-btn.is-active svg, .star-btn.is-selected svg { fill: #fbbf24; stroke: #fbbf24; }
+    .star-num { font-size: 11px; font-weight: 700; line-height: 1; }
+    .star-btn.is-active .star-num { color: #fcd34d; }
+    .submit-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 12px 10px max(12px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, #080c16 70%, rgba(8, 12, 22, 0));
+    }
+    @media (min-width: 640px) {
+      .submit-bar { position: static; padding: 16px 0 0; background: none; }
+    }
+    .submit-btn {
+      width: 100%;
+      min-height: 54px;
+      border-radius: 16px;
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      background: rgba(30, 41, 59, 0.95);
+      color: #94a3b8;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: not-allowed;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+    .submit-btn.ready {
+      background: #f59e0b;
+      border-color: transparent;
+      color: #020617;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(245, 158, 11, 0.25);
+    }
+    .submit-btn.ready:active { transform: scale(0.98); }
+
+    .summary-card {
+      background: #0f172a;
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 768px) {
+      .summary-card { flex-direction: row; align-items: center; justify-content: space-between; padding: 28px; }
+    }
+    .live-meta { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: #94a3b8; font-weight: 600; }
+    .live-badge { color: #34d399; }
+    .summary-card h1 { font-size: clamp(1.3rem, 4vw, 1.9rem); font-weight: 800; color: #fff; margin-top: 4px; }
+    .summary-sub { font-size: 0.8rem; color: #94a3b8; margin-top: 4px; }
+    .summary-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid #1e293b; padding-top: 12px; }
+    @media (min-width: 768px) {
+      .summary-scores { display: flex; align-items: center; gap: 24px; border-top: none; border-left: 1px solid #1e293b; padding-top: 0; padding-left: 28px; }
+    }
+    .score-label { font-size: 0.72rem; color: #94a3b8; margin-bottom: 2px; }
+    .score-big { font-size: 2rem; font-weight: 800; color: #fff; line-height: 1; }
+    .score-den { font-size: 0.95rem; color: #94a3b8; margin-left: 4px; }
+    .score-my { font-size: 1.4rem; font-weight: 700; color: #fbbf24; }
+    .results-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
+    @media (min-width: 1024px) { .results-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
+    .result-card {
+      background: #0f172a;
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .result-mid {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-top: 1px solid rgba(30, 41, 59, 0.8);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.8);
+      padding: 10px 0;
+    }
+    .dist-list { display: flex; flex-direction: column; gap: 6px; }
+    .dist-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; }
+    .dist-star { width: 28px; color: #cbd5e1; font-weight: 600; flex-shrink: 0; }
+    .dist-track { flex: 1; height: 8px; background: rgba(30, 41, 59, 0.9); border-radius: 9999px; overflow: hidden; }
+    .dist-fill { height: 100%; background: #fbbf24; border-radius: 9999px; transition: width 0.3s ease; }
+    .dist-count { width: 26px; text-align: right; color: #94a3b8; flex-shrink: 0; }
+
+    .leader-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .leader-card {
+      background: #0f172a;
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .leader-card.first { border-color: rgba(245, 158, 11, 0.5); }
+    .leader-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .leader-left { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+    .leader-rank { font-size: 1.4rem; font-weight: 800; flex-shrink: 0; }
+    .leader-subgrid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      border-top: 1px solid rgba(30, 41, 59, 0.8);
+      margin-top: 12px;
+      padding-top: 10px;
+      font-size: 0.75rem;
+    }
+    .leader-empty {
+      margin-top: 16px;
+      background: #0f172a;
+      border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 16px;
+      padding: 32px 20px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+    }
+    .modal-box {
+      width: 100%;
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      border-radius: 24px 24px 0 0;
+      padding: 20px 20px max(24px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 640px) {
+      .modal-box { max-width: 390px; border: 1px solid #1e293b; border-radius: 16px; padding: 24px; }
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h2 { font-size: 1.1rem; font-weight: 700; color: #fff; }
+    .close-btn { background: none; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer; padding: 6px; }
+    .status-box {
+      background: #080c16;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+    }
+    .btn-amber {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      border: none;
+      background: #f59e0b;
+      color: #020617;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-red {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      border: none;
+      background: #dc2626;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pin-box {
+      background: #080c16;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pin-box.wipe { border-color: rgba(220, 38, 38, 0.75); }
+    .text-input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .pin-input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fff;
+      font-size: 1.15rem;
+      text-align: center;
+      letter-spacing: 0.25em;
+      outline: none;
+    }
+    .pin-actions { display: flex; gap: 8px; }
+    .btn-cancel {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-view" style="min-height:100dvh;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:0.9rem;">
+    Načítám hlasování...
+  </div>
+
+  <div id="app-shell" class="hidden">
+    <div class="topbar">
+      <div class="tabs" role="tablist">
+        <button id="tab-active" type="button" role="tab" class="tab-btn active">Hlasování</button>
+        <button id="tab-leaderboard" type="button" role="tab" class="tab-btn">Žebříček</button>
+      </div>
+      <button id="btn-teacher" type="button" class="teacher-btn" aria-label="Učitelská správa" title="Učitelská správa">⚙</button>
+    </div>
+
+    <main id="voting-view" class="page-wrap hidden">
+      <header class="vote-header">
+        <h1 id="vote-title">Hodnocení projektu</h1>
+        <p>Ohodnoťte od 1 do 7 ★ (klepnutím nebo tažením prstem).</p>
+      </header>
+      <div id="sections-container" class="sections-stack"></div>
+      <div class="submit-bar">
+        <button id="submit-btn" type="button" class="submit-btn" disabled>Vyberte hvězdičky (0/3)</button>
+      </div>
+    </main>
+
+    <main id="results-view" class="results-wrap hidden">
+      <header class="summary-card">
+        <div>
+          <div class="live-meta">
+            <span class="live-badge">Živé výsledky</span>
+            <span>·</span>
+            <span id="results-count" class="mono">0 hlasů</span>
+          </div>
+          <h1 id="results-title">Hodnocení projektu</h1>
+          <p class="summary-sub">Děkujeme za váš hlas. Průměr třídy se aktualizuje živě.</p>
+        </div>
+        <div class="summary-scores">
+          <div>
+            <div class="score-label">Průměr třídy</div>
+            <div><span id="overall-avg" class="score-big mono">0.0</span><span class="score-den mono">/ 7</span></div>
+          </div>
+          <div style="border-left:1px solid #1e293b;padding-left:20px;">
+            <div class="score-label">Váš průměr</div>
+            <div id="my-avg" class="score-my mono">0.0 ★</div>
+          </div>
+        </div>
+      </header>
+      <div id="results-grid" class="results-grid"></div>
+    </main>
+
+    <main id="leaderboard-view" class="leader-wrap hidden">
+      <header>
+        <div class="live-meta">
+          <span style="color:#fbbf24;">Pořadí projektů</span>
+          <span>·</span>
+          <span id="leader-count" class="mono">0 projektů</span>
+        </div>
+        <h1 style="font-size:clamp(1.3rem,4vw,1.9rem);font-weight:800;color:#fff;margin-top:4px;">Třídní žebříček</h1>
+      </header>
+      <div id="leaderboard-list"></div>
+    </main>
+  </div>
+
+  <div id="teacher-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Učitelská správa</h2>
+        <button id="btn-close-modal" type="button" class="close-btn" aria-label="Zavřít">✕</button>
+      </div>
+      <div class="status-box">
+        <span id="modal-votes" class="mono" style="color:#94a3b8;">0 hlasů · 0 v žebříčku</span>
+        <span style="color:#34d399;font-weight:700;">Živě</span>
+      </div>
+      <div id="modal-actions" style="display:flex;flex-direction:column;gap:10px;">
+        <button id="btn-show-restart" type="button" class="btn-amber">Restartovat hlasování (uložit do žebříčku)</button>
+        <button id="btn-show-wipe" type="button" class="btn-red">Vymazat všechna data</button>
+      </div>
+      <form id="pin-form" class="pin-box hidden">
+        <div id="action-desc" style="font-size:0.78rem;color:#cbd5e1;line-height:1.4;"></div>
+        <div id="video-name-wrap">
+          <label for="video-name-input" style="display:block;font-size:0.72rem;color:#94a3b8;margin-bottom:4px;">Název projektu do žebříčku (volitelné)</label>
+          <input id="video-name-input" type="text" maxlength="100" class="text-input" placeholder="Projekt 1" />
+        </div>
+        <div>
+          <label for="pin-input" id="pin-label" style="display:block;font-size:0.78rem;color:#fcd34d;text-align:center;margin-bottom:6px;">Zadejte přístupový kód:</label>
+          <input id="pin-input" type="password" inputmode="numeric" maxlength="8" class="pin-input" placeholder="••••" />
+        </div>
+        <div id="pin-error" class="hidden" style="font-size:0.75rem;color:#f87171;text-align:center;font-weight:600;">Nesprávný kód!</div>
+        <div class="pin-actions">
+          <button id="btn-confirm-action" type="submit" class="btn-amber" style="min-height:40px;font-size:0.8rem;">Potvrdit</button>
+          <button id="btn-cancel-action" type="button" class="btn-cancel">Zrušit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import {
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      getFirestore,
+      onSnapshot,
+      query,
+      serverTimestamp,
+      setDoc,
+      updateDoc,
+      where,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      projectId: "gen-lang-client-0825517834",
+      appId: "1:954063973084:web:d1d53acc1cdf0d5acda219",
+      apiKey: atob("QUl6YVN5QzAyMklUektSZVRJM2JVUDlDNVktd2pKVmE3Y05KZ1Fz"),
+      authDomain: "gen-lang-client-0825517834.firebaseapp.com",
+      firestoreDatabaseId: "ai-studio-cf430058-6943-4c20-9675-e1d08d000e1a",
+      storageBucket: "gen-lang-client-0825517834.firebasestorage.app",
+      messagingSenderId: "954063973084"
+    };
+
+    const SECTIONS = [{"key":"idea","indexLabel":"01.","title":"Nápad a originalita","description":"Jak originální, nápadité a zajímavé je téma a pojetí projektu."},{"key":"craft","indexLabel":"02.","title":"Kvalita zpracování","description":"Vizuální stránka, srozumitelnost, projev a celková úroveň zpracování."},{"key":"overall","indexLabel":"03.","title":"Chytlavost","description":"Jak projekt dokázal upoutat pozornost, pobavit nebo zaujmout."}];
+    const STAR_LABELS = {"1":"Slabé","2":"Podprůměrné","3":"Průměrné","4":"Dobré","5":"Velmi dobré","6":"Skvělé","7":"Výborné"};
+    const MAX_STARS = 7;
+    const ACTIVE_ROUND_DOC = "aktivni_hlasovani";
+    const PIN_HASH = "0985b889a1fe4f4e1fb925061ac6fb2247f10875f5fcbe63eec2ab55ed68970e";
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+    function getDeviceId() {
+      let id = localStorage.getItem("video_vote_device_id");
+      if (!id || !/^[a-zA-Z0-9_-]{4,64}$/.test(id)) {
+        id = "dev_" + Math.random().toString(36).substring(2, 9) + "_" + Date.now().toString(36);
+        localStorage.setItem("video_vote_device_id", id);
+      }
+      return id;
+    }
+    const deviceId = getDeviceId();
+
+    const loadingView = document.getElementById("loading-view");
+    const appShell = document.getElementById("app-shell");
+    const tabActiveBtn = document.getElementById("tab-active");
+    const tabLeaderBtn = document.getElementById("tab-leaderboard");
+    const votingView = document.getElementById("voting-view");
+    const resultsView = document.getElementById("results-view");
+    const leaderboardView = document.getElementById("leaderboard-view");
+    const leaderCountEl = document.getElementById("leader-count");
+    const leaderboardListEl = document.getElementById("leaderboard-list");
+    const sectionsContainer = document.getElementById("sections-container");
+    const submitBtn = document.getElementById("submit-btn");
+    const voteTitleEl = document.getElementById("vote-title");
+    const resultsTitleEl = document.getElementById("results-title");
+    const resultsCountEl = document.getElementById("results-count");
+    const overallAvgEl = document.getElementById("overall-avg");
+    const myAvgEl = document.getElementById("my-avg");
+    const resultsGridEl = document.getElementById("results-grid");
+    const modalVotesEl = document.getElementById("modal-votes");
+    const teacherBtn = document.getElementById("btn-teacher");
+    const teacherModal = document.getElementById("teacher-modal");
+    const closeModalBtn = document.getElementById("btn-close-modal");
+    const modalActions = document.getElementById("modal-actions");
+    const showRestartBtn = document.getElementById("btn-show-restart");
+    const showWipeBtn = document.getElementById("btn-show-wipe");
+    const pinForm = document.getElementById("pin-form");
+    const actionDesc = document.getElementById("action-desc");
+    const videoNameWrap = document.getElementById("video-name-wrap");
+    const videoNameInput = document.getElementById("video-name-input");
+    const pinLabel = document.getElementById("pin-label");
+    const pinInput = document.getElementById("pin-input");
+    const pinError = document.getElementById("pin-error");
+    const confirmActionBtn = document.getElementById("btn-confirm-action");
+    const cancelActionBtn = document.getElementById("btn-cancel-action");
+
+    let activeRound = null;
+    let currentVotes = [];
+    let leaderboardEntries = [];
+    let activeTab = "active";
+    let pendingAction = null;
+    let unsubVotes = null;
+    let draft = { idea: 0, craft: 0, overall: 0 };
+    let isSubmitting = false;
+
+    function lightHaptic() {
+      if ("vibrate" in navigator) { try { navigator.vibrate(10); } catch (_) {} }
+    }
+
+    function formatVotes(n) {
+      if (n === 1) return "1 hlas";
+      if (n >= 2 && n <= 4) return n + " hlasy";
+      return n + " hlasů";
+    }
+
+    function formatProjects(n) {
+      if (n === 1) return "1 projekt";
+      if (n >= 2 && n <= 4) return n + " projekty";
+      return n + " projektů";
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function updateSectionVisual(card, key, val) {
+      const statusEl = card.querySelector(".section-status");
+      statusEl.textContent = val > 0 ? val + "/" + MAX_STARS + " · " + STAR_LABELS[val] : "1–" + MAX_STARS + " ★";
+      statusEl.className = "section-status mono " + (val > 0 ? "active" : "");
+      card.querySelectorAll(".star-btn").forEach((btn) => {
+        const s = Number(btn.getAttribute("data-star"));
+        btn.className = "star-btn" + (s === val ? " is-active is-selected" : s < val ? " is-active" : "");
+      });
+    }
+
+    function renderVotingSections() {
+      sectionsContainer.innerHTML = "";
+      SECTIONS.forEach((sec) => {
+        const val = draft[sec.key];
+        const card = document.createElement("section");
+        card.className = "section-card";
+        const statusText = val > 0 ? val + "/" + MAX_STARS + " · " + STAR_LABELS[val] : "1–" + MAX_STARS + " ★";
+
+        let starsHtml = "";
+        for (let s = 1; s <= MAX_STARS; s++) {
+          const cls = s === val ? "is-active is-selected" : s < val ? "is-active" : "";
+          starsHtml += '<button type="button" class="star-btn ' + cls + '" data-key="' + sec.key + '" data-star="' + s + '" aria-label="' + escapeHtml(sec.title) + ': ' + s + ' z ' + MAX_STARS + '">' +
+            '<svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>' +
+            '<span class="star-num mono">' + s + '</span></button>';
+        }
+
+        card.innerHTML =
+          '<div class="section-top">' +
+            '<div style="min-width:0">' +
+              '<div class="section-title"><span class="section-idx mono">' + escapeHtml(sec.indexLabel) + '</span>' + escapeHtml(sec.title) + '</div>' +
+              '<div class="section-desc">' + escapeHtml(sec.description) + '</div>' +
+            '</div>' +
+            '<div class="section-status mono ' + (val > 0 ? "active" : "") + '">' + escapeHtml(statusText) + '</div>' +
+          '</div>' +
+          '<div class="stars-grid">' + starsHtml + '</div>';
+        sectionsContainer.appendChild(card);
+
+        const grid = card.querySelector(".stars-grid");
+        let drag = { active: false, scrubbing: false, startX: 0, startY: 0 };
+
+        function starFromX(clientX) {
+          const rect = grid.getBoundingClientRect();
+          const ratio = (clientX - rect.left) / rect.width;
+          return Math.min(MAX_STARS, Math.max(1, Math.floor(ratio * MAX_STARS) + 1));
+        }
+
+        grid.addEventListener("pointerdown", (e) => {
+          if (isSubmitting || (e.pointerType === "mouse" && e.button !== 0)) return;
+          drag = { active: true, scrubbing: false, startX: e.clientX, startY: e.clientY };
+          if (e.pointerType !== "mouse") {
+            const next = starFromX(e.clientX);
+            if (draft[sec.key] !== next) {
+              draft[sec.key] = next;
+              lightHaptic();
+              updateSectionVisual(card, sec.key, next);
+              updateSubmitBtn();
+            }
+          }
+        });
+
+        grid.addEventListener("pointermove", (e) => {
+          if (!drag.active || isSubmitting) return;
+          if (!drag.scrubbing) {
+            const dx = Math.abs(e.clientX - drag.startX);
+            const dy = Math.abs(e.clientY - drag.startY);
+            if (dx > 8 && dx > dy) {
+              drag.scrubbing = true;
+              try { grid.setPointerCapture(e.pointerId); } catch (_) {}
+            } else {
+              return;
+            }
+          }
+          const next = starFromX(e.clientX);
+          if (draft[sec.key] !== next) {
+            draft[sec.key] = next;
+            lightHaptic();
+            updateSectionVisual(card, sec.key, next);
+            updateSubmitBtn();
+          }
+        });
+
+        grid.addEventListener("pointerup", () => { drag.active = false; drag.scrubbing = false; });
+        grid.addEventListener("pointercancel", () => { drag.active = false; drag.scrubbing = false; });
+
+        card.querySelectorAll(".star-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (isSubmitting) return;
+            const star = Number(btn.getAttribute("data-star"));
+            if (draft[sec.key] !== star) {
+              draft[sec.key] = star;
+              lightHaptic();
+              updateSectionVisual(card, sec.key, star);
+              updateSubmitBtn();
+            }
+          });
+        });
+      });
+    }
+
+    function updateSubmitBtn() {
+      const count = SECTIONS.filter((s) => draft[s.key] >= 1 && draft[s.key] <= MAX_STARS).length;
+      const ready = count === 3 && !isSubmitting;
+      submitBtn.disabled = !ready;
+      submitBtn.className = "submit-btn" + (ready ? " ready" : "");
+      submitBtn.textContent = isSubmitting
+        ? "Odesílám hodnocení..."
+        : count === 3
+          ? "Odeslat hodnocení"
+          : "Vyberte hvězdičky (" + count + "/3)";
+    }
+
+    function renderResults(myVote) {
+      const total = currentVotes.length;
+      const rawTitle = String(activeRound.videoTitle || "").trim();
+      resultsTitleEl.textContent = (!rawTitle || rawTitle === "Hodnocení videa") ? "Hodnocení projektu" : rawTitle;
+      resultsCountEl.textContent = formatVotes(total);
+
+      let overallSum = 0;
+      let cardsHtml = "";
+      SECTIONS.forEach((sec) => {
+        const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+        let sum = 0;
+        currentVotes.forEach((v) => {
+          const val = Number(v[sec.key]);
+          if (val >= 1 && val <= MAX_STARS) {
+            sum += val;
+            dist[val] += 1;
+          }
+        });
+        const avg = total > 0 ? sum / total : 0;
+        overallSum += avg;
+
+        let barsHtml = "";
+        for (let s = MAX_STARS; s >= 1; s--) {
+          const c = dist[s];
+          const pct = total > 0 ? Math.round((c / total) * 100) : 0;
+          barsHtml += '<div class="dist-row">' +
+            '<span class="dist-star mono">' + s + ' ★</span>' +
+            '<div class="dist-track"><div class="dist-fill" style="width:' + pct + '%"></div></div>' +
+            '<span class="dist-count mono">' + c + '</span>' +
+          '</div>';
+        }
+
+        cardsHtml += '<article class="result-card">' +
+          '<div>' +
+            '<div class="section-title"><span class="section-idx mono">' + escapeHtml(sec.indexLabel) + '</span>' + escapeHtml(sec.title) + '</div>' +
+            '<div class="section-desc">' + escapeHtml(sec.description) + '</div>' +
+          '</div>' +
+          '<div class="result-mid">' +
+            '<div><div class="score-label">Průměr třídy</div><div><span class="score-big mono" style="font-size:1.75rem">' + avg.toFixed(1) + '</span><span class="score-den mono">/ 7</span></div></div>' +
+            '<div style="text-align:right"><div class="score-label">Vaše hodnocení</div><div class="mono" style="font-size:1rem;font-weight:700;color:#fcd34d">' + myVote[sec.key] + ' ★</div></div>' +
+          '</div>' +
+          '<div class="dist-list">' + barsHtml + '</div>' +
+        '</article>';
+      });
+
+      overallAvgEl.textContent = (total > 0 ? overallSum / 3 : 0).toFixed(1);
+      myAvgEl.textContent = ((myVote.idea + myVote.craft + myVote.overall) / 3).toFixed(1) + " ★";
+      resultsGridEl.innerHTML = cardsHtml;
+    }
+
+    function renderLeaderboard() {
+      const sorted = [...leaderboardEntries].sort((a, b) => {
+        if (b.totalAvg !== a.totalAvg) return b.totalAvg - a.totalAvg;
+        if (b.voteCount !== a.voteCount) return b.voteCount - a.voteCount;
+        return Number(a.roundNumber || 0) - Number(b.roundNumber || 0);
+      });
+      leaderCountEl.textContent = formatProjects(sorted.length);
+
+      if (sorted.length === 0) {
+        leaderboardListEl.innerHTML = '<div class="leader-empty"><strong style="color:#e2e8f0;display:block;margin-bottom:4px;">Žebříček je zatím prázdný</strong>Po ukončení hlasování o projektu stačí v učitelské správě spustit nové hlasování se zachováním dat a projekt se sem uloží.</div>';
+        return;
+      }
+
+      let html = '<div class="leader-stack">';
+      sorted.forEach((item, idx) => {
+        const rank = idx + 1;
+        const rankColor = rank === 1 ? "#fbbf24" : rank === 2 ? "#e2e8f0" : rank === 3 ? "#d97706" : "#64748b";
+        const scoreColor = rank === 1 ? "#fbbf24" : "#ffffff";
+        html += '<article class="leader-card ' + (rank === 1 ? "first" : "") + '">' +
+          '<div class="leader-top">' +
+            '<div class="leader-left">' +
+              '<span class="leader-rank mono" style="color:' + rankColor + '">' + rank + '.</span>' +
+              '<div style="min-width:0">' +
+                '<div style="font-weight:700;color:#fff;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(item.title) + '</div>' +
+                '<div class="mono" style="font-size:0.75rem;color:#94a3b8;margin-top:2px;">' + formatVotes(Number(item.voteCount || 0)) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="mono" style="text-align:right;flex-shrink:0;">' +
+              '<span style="font-size:1.5rem;font-weight:800;color:' + scoreColor + '">' + Number(item.totalAvg || 0).toFixed(2) + '</span>' +
+              '<span style="font-size:0.78rem;color:#94a3b8;margin-left:4px;">/ 7 ★</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="leader-subgrid">' +
+            '<div><div style="color:#94a3b8;font-size:0.7rem;">Nápad</div><div class="mono" style="font-weight:700;color:#e2e8f0;margin-top:2px;">' + Number(item.ideaAvg || 0).toFixed(1) + ' ★</div></div>' +
+            '<div><div style="color:#94a3b8;font-size:0.7rem;">Zpracování</div><div class="mono" style="font-weight:700;color:#e2e8f0;margin-top:2px;">' + Number(item.craftAvg || 0).toFixed(1) + ' ★</div></div>' +
+            '<div><div style="color:#94a3b8;font-size:0.7rem;">Chytlavost</div><div class="mono" style="font-weight:700;color:#e2e8f0;margin-top:2px;">' + Number(item.overallAvg || 0).toFixed(1) + ' ★</div></div>' +
+          '</div>' +
+        '</article>';
+      });
+      html += '</div>';
+      leaderboardListEl.innerHTML = html;
+    }
+
+    function renderUI() {
+      if (!activeRound) return;
+      loadingView.classList.add("hidden");
+      appShell.classList.remove("hidden");
+      modalVotesEl.textContent = formatVotes(currentVotes.length) + " · " + leaderboardEntries.length + " v žebříčku";
+      const myVote = currentVotes.find((v) => v.deviceId === deviceId && v.roundId === activeRound.currentRoundId);
+
+      tabActiveBtn.textContent = myVote ? "Výsledky" : "Hlasování";
+      tabLeaderBtn.textContent = leaderboardEntries.length > 0 ? "Žebříček (" + leaderboardEntries.length + ")" : "Žebříček";
+      tabActiveBtn.className = "tab-btn" + (activeTab === "active" ? " active" : "");
+      tabLeaderBtn.className = "tab-btn" + (activeTab === "leaderboard" ? " active" : "");
+
+      if (activeTab === "leaderboard") {
+        votingView.classList.add("hidden");
+        resultsView.classList.add("hidden");
+        leaderboardView.classList.remove("hidden");
+        renderLeaderboard();
+      } else if (myVote) {
+        leaderboardView.classList.add("hidden");
+        votingView.classList.add("hidden");
+        resultsView.classList.remove("hidden");
+        renderResults(myVote);
+      } else {
+        leaderboardView.classList.add("hidden");
+        resultsView.classList.add("hidden");
+        votingView.classList.remove("hidden");
+        const rawVoteTitle = String(activeRound.videoTitle || "").trim();
+        voteTitleEl.textContent = (!rawVoteTitle || rawVoteTitle === "Hodnocení videa") ? "Hodnocení projektu" : rawVoteTitle;
+        renderVotingSections();
+        updateSubmitBtn();
+      }
+    }
+
+    tabActiveBtn.addEventListener("click", () => { activeTab = "active"; renderUI(); });
+    tabLeaderBtn.addEventListener("click", () => { activeTab = "leaderboard"; renderUI(); });
+
+    submitBtn.addEventListener("click", async () => {
+      if (!activeRound || isSubmitting) return;
+      if (SECTIONS.some((s) => draft[s.key] < 1 || draft[s.key] > MAX_STARS)) return;
+      isSubmitting = true;
+      updateSubmitBtn();
+      if ("vibrate" in navigator) { try { navigator.vibrate(35); } catch (_) {} }
+      try {
+        const voteId = activeRound.currentRoundId + "__" + deviceId;
+        await setDoc(doc(db, "rounds", ACTIVE_ROUND_DOC, "votes", voteId), {
+          roundId: activeRound.currentRoundId,
+          deviceId,
+          idea: draft.idea,
+          craft: draft.craft,
+          overall: draft.overall,
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        isSubmitting = false;
+        updateSubmitBtn();
+      }
+    });
+
+    onSnapshot(collection(db, "rounds", ACTIVE_ROUND_DOC, "leaderboard"), (snap) => {
+      leaderboardEntries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderUI();
+    });
+
+    const roundRef = doc(db, "rounds", ACTIVE_ROUND_DOC);
+    onSnapshot(roundRef, async (snap) => {
+      if (!snap.exists()) {
+        try {
+          await setDoc(roundRef, {
+            currentRoundId: "round_1",
+            videoTitle: "Hodnocení projektu",
+            roundNumber: 1,
+            updatedAt: serverTimestamp()
+          });
+        } catch (_) {
+          await getDoc(roundRef).catch(() => null);
+        }
+        return;
+      }
+      const nextRound = snap.data();
+      const roundChanged = !activeRound || activeRound.currentRoundId !== nextRound.currentRoundId;
+      activeRound = nextRound;
+      if (roundChanged) {
+        draft = { idea: 0, craft: 0, overall: 0 };
+        activeTab = "active";
+        if (unsubVotes) unsubVotes();
+        const q = query(collection(db, "rounds", ACTIVE_ROUND_DOC, "votes"), where("roundId", "==", activeRound.currentRoundId));
+        unsubVotes = onSnapshot(q, (vSnap) => {
+          currentVotes = vSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderUI();
+        });
+      } else {
+        renderUI();
+      }
+    });
+
+    async function verifyPin(val) {
+      const enc = new TextEncoder().encode(val.trim());
+      const buf = await crypto.subtle.digest("SHA-256", enc);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("") === PIN_HASH;
+    }
+
+    function openAction(mode) {
+      pendingAction = mode;
+      modalActions.classList.add("hidden");
+      pinForm.classList.remove("hidden");
+      pinForm.className = "pin-box" + (mode === "wipe" ? " wipe" : "");
+      pinInput.value = "";
+      videoNameInput.value = "";
+      pinError.classList.add("hidden");
+      if (mode === "restart") {
+        actionDesc.textContent = currentVotes.length > 0
+          ? "Výsledky se uloží do žebříčku a spustí se nové prázdné hlasování."
+          : "Aktuální kolo nemá žádné hlasy. Spustí se nové hlasování a žebříček zůstane zachován.";
+        videoNameWrap.classList.toggle("hidden", currentVotes.length === 0);
+        videoNameInput.placeholder = "Projekt " + (leaderboardEntries.length + 1);
+        pinLabel.style.color = "#fcd34d";
+        confirmActionBtn.className = "btn-amber";
+        confirmActionBtn.textContent = "Potvrdit restart";
+      } else {
+        actionDesc.textContent = "Smaže všechny hlasy i celý žebříček projektů.";
+        videoNameWrap.classList.add("hidden");
+        pinLabel.style.color = "#fca5a5";
+        confirmActionBtn.className = "btn-red";
+        confirmActionBtn.textContent = "Potvrdit vymazání";
+      }
+      confirmActionBtn.style.minHeight = "40px";
+      confirmActionBtn.style.fontSize = "0.8rem";
+      pinInput.focus();
+    }
+
+    teacherBtn.addEventListener("click", () => {
+      teacherModal.classList.remove("hidden");
+      modalActions.classList.remove("hidden");
+      pinForm.classList.add("hidden");
+      pendingAction = null;
+    });
+    closeModalBtn.addEventListener("click", () => teacherModal.classList.add("hidden"));
+    teacherModal.addEventListener("click", (e) => {
+      if (e.target === teacherModal) teacherModal.classList.add("hidden");
+    });
+    showRestartBtn.addEventListener("click", () => openAction("restart"));
+    showWipeBtn.addEventListener("click", () => openAction("wipe"));
+    cancelActionBtn.addEventListener("click", () => {
+      pinForm.classList.add("hidden");
+      modalActions.classList.remove("hidden");
+      pendingAction = null;
+    });
+
+    pinForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!pendingAction) return;
+      if (!(await verifyPin(pinInput.value))) {
+        pinError.classList.remove("hidden");
+        return;
+      }
+      pinError.classList.add("hidden");
+      confirmActionBtn.disabled = true;
+      confirmActionBtn.textContent = "Pracuji...";
+      try {
+        if (pendingAction === "restart") {
+          if (currentVotes.length > 0) {
+            const total = currentVotes.length;
+            const ideaAvg = currentVotes.reduce((a, v) => a + Number(v.idea), 0) / total;
+            const craftAvg = currentVotes.reduce((a, v) => a + Number(v.craft), 0) / total;
+            const overallAvg = currentVotes.reduce((a, v) => a + Number(v.overall), 0) / total;
+            const totalAvg = (ideaAvg + craftAvg + overallAvg) / 3;
+            const title = videoNameInput.value.trim().slice(0, 100) || ("Projekt " + (leaderboardEntries.length + 1));
+            await setDoc(doc(db, "rounds", ACTIVE_ROUND_DOC, "leaderboard", activeRound.currentRoundId), {
+              roundId: activeRound.currentRoundId,
+              roundNumber: Number(activeRound.roundNumber || 1),
+              title,
+              voteCount: total,
+              ideaAvg: Number(ideaAvg.toFixed(2)),
+              craftAvg: Number(craftAvg.toFixed(2)),
+              overallAvg: Number(overallAvg.toFixed(2)),
+              totalAvg: Number(totalAvg.toFixed(2)),
+              createdAt: serverTimestamp()
+            });
+          }
+          const nextNum = Number(activeRound?.roundNumber || 1) + 1;
+          await updateDoc(roundRef, {
+            currentRoundId: "round_" + nextNum + "_" + Date.now().toString(36),
+            roundNumber: nextNum,
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          const [vSnap, lSnap] = await Promise.all([
+            getDocs(collection(db, "rounds", ACTIVE_ROUND_DOC, "votes")),
+            getDocs(collection(db, "rounds", ACTIVE_ROUND_DOC, "leaderboard"))
+          ]);
+          const refs = [...vSnap.docs.map((d) => d.ref), ...lSnap.docs.map((d) => d.ref)];
+          for (let i = 0; i < refs.length; i += 450) {
+            const batch = writeBatch(db);
+            refs.slice(i, i + 450).forEach((r) => batch.delete(r));
+            await batch.commit();
+          }
+          await updateDoc(roundRef, {
+            currentRoundId: "round_1_" + Date.now().toString(36),
+            roundNumber: 1,
+            updatedAt: serverTimestamp()
+          });
+        }
+        teacherModal.classList.add("hidden");
+      } catch (err) {
+        console.error(err);
+      } finally {
+        confirmActionBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
